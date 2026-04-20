@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Family Budget Management</title>
+    <style>
+        :root {
+            --bg: #f5f7fb;
+            --card: #ffffff;
+            --text: #1f2937;
+            --muted: #6b7280;
+            --green: #198754;
+            --red: #dc3545;
+            --blue: #0d6efd;
+            --border: #dbe2ea;
+        }
+
+        * {
+            box-sizing: border-box;
+            font-family: "Segoe UI", sans-serif;
+        }
+
+        body {
+            margin: 0;
+            background: linear-gradient(180deg, #eef4ff 0%, var(--bg) 100%);
+            color: var(--text);
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+
+        .header h1 {
+            margin: 0;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .card {
+            background: var(--card);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+        }
+
+        .summary-card h3 {
+            margin-top: 0;
+            font-size: 16px;
+            color: var(--muted);
+        }
+
+        .summary-card p {
+            margin-bottom: 0;
+            font-size: 28px;
+            font-weight: 700;
+        }
+
+        .income-card {
+            border-top: 5px solid var(--green);
+        }
+
+        .expense-card {
+            border-top: 5px solid var(--red);
+        }
+
+        .balance-card {
+            border-top: 5px solid var(--blue);
+        }
+
+        .section-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 20px;
+            margin-bottom: 24px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 600;
+        }
+
+        input, select, button {
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            margin-bottom: 14px;
+            font-size: 14px;
+        }
+
+        button {
+            background: #111827;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        .secondary-link {
+            display: inline-block;
+            text-decoration: none;
+            color: var(--blue);
+            margin-left: 12px;
+        }
+
+        .message {
+            padding: 12px 14px;
+            border-radius: 10px;
+            margin-bottom: 18px;
+        }
+
+        .success {
+            background: #e9f7ef;
+            color: #0f5132;
+        }
+
+        .warning {
+            background: #fff3cd;
+            color: #664d03;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: var(--card);
+        }
+
+        th, td {
+            padding: 12px;
+            border-bottom: 1px solid var(--border);
+            text-align: left;
+        }
+
+        th {
+            background: #f8fafc;
+        }
+
+        .table-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .table-actions a,
+        .table-actions button {
+            width: auto;
+            margin: 0;
+            padding: 8px 12px;
+            border-radius: 8px;
+            text-decoration: none;
+        }
+
+        .edit-link {
+            background: var(--blue);
+            color: white;
+        }
+
+        .delete-button {
+            background: var(--red);
+        }
+
+        .filter-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            align-items: end;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <div>
+            <h1 th:text="${family.familyName} + ' Budget Dashboard'">Family Budget Dashboard</h1>
+            <p>Track income, monitor expenses, and manage your monthly balance.</p>
+        </div>
+        <div class="card" style="min-width: 280px;">
+            <form th:action="@{/budget-limit}" method="post">
+                <input type="hidden" name="id" th:value="${family.id}">
+                <label for="familyName">Family Name</label>
+                <input id="familyName" type="text" name="familyName" th:value="${family.familyName}" required>
+                <label for="monthlyLimit">Monthly Expense Limit</label>
+                <input id="monthlyLimit" type="number" step="0.01" name="monthlyLimit" th:value="${family.monthlyLimit}" required>
+                <button type="submit">Update Limit</button>
+            </form>
+        </div>
+    </div>
+
+    <div th:if="${message}" class="message success" th:text="${message}"></div>
+    <div th:if="${warningMessage}" class="message warning" th:text="${warningMessage}"></div>
+
+    <div class="grid">
+        <div class="card summary-card income-card">
+            <h3>Total Income</h3>
+            <p th:text="${#numbers.formatDecimal(totalIncome, 1, 'COMMA', 2, 'POINT')}">0.00</p>
+        </div>
+        <div class="card summary-card expense-card">
+            <h3>Total Expense</h3>
+            <p th:text="${#numbers.formatDecimal(totalExpense, 1, 'COMMA', 2, 'POINT')}">0.00</p>
+        </div>
+        <div class="card summary-card balance-card">
+            <h3>Remaining Balance</h3>
+            <p th:text="${#numbers.formatDecimal(balance, 1, 'COMMA', 2, 'POINT')}">0.00</p>
+        </div>
+        <div class="card summary-card balance-card">
+            <h3>Current Month Expense / Limit</h3>
+            <p th:text="${#numbers.formatDecimal(currentMonthExpense, 1, 'COMMA', 2, 'POINT') + ' / ' + #numbers.formatDecimal(family.monthlyLimit, 1, 'COMMA', 2, 'POINT')}">0.00</p>
+        </div>
+    </div>
+
+    <div class="section-grid">
+        <div class="card">
+            <h2 th:text="${formIncome.id != null} ? 'Edit Income' : 'Add Income'">Add Income</h2>
+            <form th:action="@{/income/save}" method="post">
+                <input type="hidden" name="id" th:value="${formIncome.id}">
+                <label for="source">Source</label>
+                <input id="source" type="text" name="source" th:value="${formIncome.source}" placeholder="Salary, Freelance, Rent" required>
+                <label for="incomeAmount">Amount</label>
+                <input id="incomeAmount" type="number" step="0.01" name="amount" th:value="${formIncome.amount}" required>
+                <label for="incomeDate">Date</label>
+                <input id="incomeDate" type="date" name="date" th:value="${formIncome.date}" required>
+                <button type="submit" th:text="${formIncome.id != null} ? 'Update Income' : 'Save Income'">Save Income</button>
+                <a class="secondary-link" th:href="@{/}">Clear</a>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2 th:text="${formExpense.id != null} ? 'Edit Expense' : 'Add Expense'">Add Expense</h2>
+            <form th:action="@{/expense/save}" method="post">
+                <input type="hidden" name="id" th:value="${formExpense.id}">
+                <label for="category">Category</label>
+                <input id="category" type="text" name="category" th:value="${formExpense.category}" placeholder="Food, Rent, Travel" required>
+                <label for="expenseAmount">Amount</label>
+                <input id="expenseAmount" type="number" step="0.01" name="amount" th:value="${formExpense.amount}" required>
+                <label for="expenseDate">Date</label>
+                <input id="expenseDate" type="date" name="date" th:value="${formExpense.date}" required>
+                <button type="submit" th:text="${formExpense.id != null} ? 'Update Expense' : 'Save Expense'">Save Expense</button>
+                <a class="secondary-link" th:href="@{/}">Clear</a>
+            </form>
+        </div>
+    </div>
+
+    <div class="card" style="margin-bottom: 24px;">
+        <h2>Expense Filter</h2>
+        <form th:action="@{/}" method="get" class="filter-row">
+            <div>
+                <label for="filterCategory">Category</label>
+                <select id="filterCategory" name="category">
+                    <option value="">All Categories</option>
+                    <option th:each="expenseCategory : ${expenseCategories}"
+                            th:value="${expenseCategory}"
+                            th:text="${expenseCategory}"
+                            th:selected="${expenseCategory == selectedCategory}"></option>
+                </select>
+            </div>
+            <div>
+                <label for="filterMonth">Month</label>
+                <select id="filterMonth" name="month">
+                    <option value="">All Months</option>
+                    <option th:each="monthValue : ${months}"
+                            th:value="${monthValue.value}"
+                            th:text="${monthValue}"
+                            th:selected="${monthValue.value == selectedMonth}"></option>
+                </select>
+            </div>
+            <div>
+                <button type="submit">Apply Filter</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="section-grid">
+        <div class="card">
+            <h2>Income List</h2>
+            <table>
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Source</th>
+                    <th>Amount</th>
+                    <th>Date</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(incomes)}">
+                    <td colspan="5">No income records available.</td>
+                </tr>
+                <tr th:each="income : ${incomes}">
+                    <td th:text="${income.id}"></td>
+                    <td th:text="${income.source}"></td>
+                    <td th:text="${#numbers.formatDecimal(income.amount, 1, 'COMMA', 2, 'POINT')}"></td>
+                    <td th:text="${income.date}"></td>
+                    <td class="table-actions">
+                        <a class="edit-link" th:href="@{/income/edit/{id}(id=${income.id})}">Edit</a>
+                        <form th:action="@{/income/delete/{id}(id=${income.id})}" method="post">
+                            <button class="delete-button" type="submit">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <h2>Expense List</h2>
+            <table>
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Category</th>
+                    <th>Amount</th>
+                    <th>Date</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(expenses)}">
+                    <td colspan="5">No expense records for the selected filter.</td>
+                </tr>
+                <tr th:each="expense : ${expenses}">
+                    <td th:text="${expense.id}"></td>
+                    <td th:text="${expense.category}"></td>
+                    <td th:text="${#numbers.formatDecimal(expense.amount, 1, 'COMMA', 2, 'POINT')}"></td>
+                    <td th:text="${expense.date}"></td>
+                    <td class="table-actions">
+                        <a class="edit-link" th:href="@{/expense/edit/{id}(id=${expense.id})}">Edit</a>
+                        <form th:action="@{/expense/delete/{id}(id=${expense.id})}" method="post">
+                            <button class="delete-button" type="submit">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+</body>
+</html>
